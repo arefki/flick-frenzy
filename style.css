@@ -1,0 +1,100 @@
+/* FLICK FRENZY — booth styling. No external assets, system fonts only. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #05070f;
+  color: #e6eaf7;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+#stage {
+  position: relative;
+  width: min(100vw, 960px);
+  margin: 0 auto;
+  padding: 12px 12px 24px;
+}
+#game {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #0a0e1a;
+  border: 2px solid #1e2a4a;
+  border-radius: 12px;
+  cursor: crosshair;
+  touch-action: none;
+}
+#score-panel {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: #111831;
+  border: 1px solid #24335f;
+  border-radius: 10px;
+}
+#score-panel.hidden { display: none; }
+.panel-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.panel-row label {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: #9aa3c0;
+}
+#initials {
+  width: 84px;
+  padding: 8px 10px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #fff;
+  background: #0a0e1a;
+  border: 1px solid #22d3ee;
+  border-radius: 6px;
+  outline: none;
+}
+button {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #05070f;
+  background: #22d3ee;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.primary { background: #fbbf24; }
+button:disabled { opacity: 0.45; cursor: default; }
+#save-status { font-size: 13px; color: #7ee2a8; }
+#sound-toggle {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #9aa3c0;
+  background: rgba(5, 7, 15, 0.7);
+  border: 1px solid #24335f;
+  border-radius: 999px;
+  padding: 5px 10px;
+  cursor: pointer;
+  user-select: none;
+}
+#selftest {
+  margin: 16px auto;
+  width: min(100vw, 960px);
+  padding: 12px;
+  background: #0a0e1a;
+  color: #7ee2a8;
+  border: 1px solid #24335f;
+  border-radius: 8px;
+  font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+#selftest.hidden { display: none; }

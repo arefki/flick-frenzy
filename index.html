@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLICK FRENZY — 60-Second Aim Gauntlet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" width="960" height="540"></canvas>
+
+    <div id="score-panel" class="hidden">
+      <div class="panel-row">
+        <label for="initials">YOUR INITIALS</label>
+        <input id="initials" maxlength="3" autocomplete="off" spellcheck="false" placeholder="AAA">
+        <button id="save-score" type="button">SAVE SCORE</button>
+      </div>
+      <div class="panel-row">
+        <button id="play-again" type="button" class="primary">PLAY AGAIN (R)</button>
+        <button id="to-menu" type="button">MENU</button>
+        <span id="save-status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="sound-toggle" title="Toggle sound (M)">SOUND: ON</div>
+  </main>
+
+  <pre id="selftest" class="hidden"></pre>
+  <script src="game.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var canvas = document.getElementById('game');
+    var ctx = canvas.getContext('2d');
+    var panel = document.getElementById('score-panel');
+    var initialsInput = document.getElementById('initials');
+    var saveBtn = document.getElementById('save-score');
+    var saveStatus = document.getElementById('save-status');
+    var playAgainBtn = document.getElementById('play-again');
+    var toMenuBtn = document.getElementById('to-menu');
+    var soundToggle = document.getElementById('sound-toggle');
+
+    var game = new FlickFrenzy();
+    var muted = false;
+    var audioCtx = null;
+    var roundStartedAt = 0;
+
+    function beep(freq, durMs, type, gain) {
+      if (muted || !audioCtx) return;
+      try {
+        var o = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        o.type = type || 'square';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(gain || 0.05, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durMs / 1000);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + durMs / 1000);
+      } catch (e) { /* audio is cosmetic */ }
+    }
+    function ensureAudio() {
+      if (!audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function drainEvents() {
+      var evs = game.events.splice(0, game.events.length);
+      for (var i = 0; i < evs.length; i++) {
+        var e = evs[i];
+        if (e.kind === 'hit') beep(520 + Math.min(e.combo, 12) * 35, 70, 'square', 0.05);
+        else if (e.kind === 'miss') beep(130, 90, 'sawtooth', 0.04);
+        else if (e.kind === 'phase') { beep(300, 120, 'sine', 0.06); setTimeout(function () { beep(880, 120, 'sine', 0.06); }, 110); }
+        else if (e.kind === 'end') { beep(523, 140, 'sine', 0.06); setTimeout(function () { beep(659, 140, 'sine', 0.06); }, 130); setTimeout(function () { beep(784, 220, 'sine', 0.06); }, 260); }
+      }
+    }
+
+    function showPanel(show) {
+      panel.classList.toggle('hidden', !show);
+      if (show) {
+        saveStatus.textContent = '';
+        saveBtn.disabled = false;
+        initialsInput.value = '';
+        setTimeout(function () { initialsInput.focus(); }, 50);
+      }
+    }
+
+    function startRound() {
+      ensureAudio();
+      game.start();
+      roundStartedAt = Date.now();
+      showPanel(false);
+    }
+
+    var last = performance.now();
+    function advanceRound(now) {
+      if (game.screen === 'playing') game.update(Math.max(0, now - roundStartedAt - game.timeMs));
+    }
+    function frame(now) {
+      var dt = Math.min(100, now - last);
+      last = now;
+      if (game.screen === 'playing') advanceRound(Date.now());
+      else game.update(dt);
+      drainEvents();
+      game.render(ctx);
+      if (game.screen === 'score' && panel.classList.contains('hidden')) showPanel(true);
+      if (game.screen !== 'score' && !panel.classList.contains('hidden')) showPanel(false);
+      requestAnimationFrame(frame);
+    }
+
+    // Input: mouse only.
+    function canvasPos(ev) {
+      var rect = canvas.getBoundingClientRect();
+      var style = getComputedStyle(canvas);
+      var left = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+      var right = parseFloat(style.borderRightWidth) + parseFloat(style.paddingRight);
+      var top = parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+      var bottom = parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom);
+      return {
+        x: (ev.clientX - rect.left - left) * (canvas.width / (rect.width - left - right)),
+        y: (ev.clientY - rect.top - top) * (canvas.height / (rect.height - top - bottom))
+      };
+    }
+    canvas.addEventListener('pointerdown', function (ev) {
+      ensureAudio();
+      if (game.screen === 'attract') { startRound(); return; }
+      advanceRound(Date.now());
+      if (game.screen === 'playing') {
+        var p = canvasPos(ev);
+        game.click(p.x, p.y);
+      }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+      if (ev.key === 'r' || ev.key === 'R') {
+        if (game.screen === 'playing' || game.screen === 'score') startRound();
+      } else if (ev.key === 'm' || ev.key === 'M') {
+        muted = !muted;
+        soundToggle.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+      } else if (ev.key === 'Enter' && game.screen === 'attract') {
+        startRound();
+      }
+    });
+    soundToggle.addEventListener('click', function () {
+      muted = !muted;
+      soundToggle.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+    });
+    saveBtn.addEventListener('click', function () {
+      var res = game.saveScore(initialsInput.value);
+      saveBtn.disabled = res.saved || res.reason === 'not-ranked';
+      saveStatus.textContent = res.saved
+        ? 'Saved! Rank #' + (res.rank + 1) + ' on the local board.'
+        : res.reason === 'not-ranked' ? 'Score did not make the top 8.' : 'Could not save score to the local board.';
+    });
+    playAgainBtn.addEventListener('click', startRound);
+    toMenuBtn.addEventListener('click', function () { game.toAttract(); showPanel(false); });
+
+    requestAnimationFrame(frame);
+
+    /* ---- Self-test mode (?selftest=1): scripted playthrough in a real
+       browser. Drives the real engine with a seeded RNG, writes PASS/FAIL
+       lines into #selftest and into document.title. No network involved. */
+    if (new URLSearchParams(location.search).has('selftest')) {
+      var out = document.getElementById('selftest');
+      out.classList.remove('hidden');
+      var lines = [];
+      function check(name, ok, detail) {
+        lines.push((ok ? 'PASS' : 'FAIL') + ' ' + name + (detail !== undefined ? ' — ' + detail : ''));
+      }
+      try {
+        var store = {};
+        var fakeStorage = {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+          setItem: function (k, v) { store[k] = String(v); }
+        };
+        var g = new FlickFrenzy({ rng: FlickFrenzy.createRng(20261204), storage: fakeStorage });
+        check('attract-screen', g.screen === 'attract');
+        g.start();
+        check('start-playing', g.screen === 'playing');
+        var steps = 0, clickedEmpty = 0;
+        while (g.screen === 'playing' && steps < 6000) {
+          g.update(16);
+          steps++;
+          if (g.targets.length > 0) {
+            var t = g.targets[g.targets.length - 1];
+            g.click(t.x, t.y); // aimbot: perfect hit on the topmost target
+          } else if (steps % 37 === 0) {
+            g.click(480, 300); // deliberate miss on empty space
+            clickedEmpty++;
+          }
+        }
+        check('round-ends', g.screen === 'score', 'steps=' + steps);
+        check('round-60s', g.timeMs >= 60000 && g.timeMs < 61000, 'timeMs=' + g.timeMs);
+        check('hits>0', g.hits > 0, 'hits=' + g.hits);
+        check('misses>0', clickedEmpty > 0 && g.misses > 0, 'misses=' + g.misses);
+        check('accuracy-range', g.accuracy() > 0 && g.accuracy() <= 1, 'acc=' + Math.round(g.accuracy() * 100) + '%');
+        check('phase-3-reached', g.phase === 3, 'phase=' + g.phase);
+        check('combo-tracked', g.maxCombo > 0, 'maxCombo=' + g.maxCombo);
+        check('best-flick-tracked', g.bestFlick >= 0, 'bestFlick=' + g.bestFlick + 'px');
+        check('heatmap-logged', g.hitLog.length === g.hits, 'hitLog=' + g.hitLog.length);
+        var res = g.saveScore('TST');
+        check('board-save', res.board.length === 1 && res.board[0].name === 'TST' && res.rank === 0, 'rank=' + res.rank);
+        var g2 = new FlickFrenzy({ rng: FlickFrenzy.createRng(7), storage: fakeStorage });
+        check('board-persists', g2.loadBoard().length === 1 && g2.loadBoard()[0].score === g.score, 'score=' + g.score);
+        g2.start();
+        check('instant-reset', (function () { g2.toAttract(); return g2.screen === 'attract' && g2.score === 0; })());
+        check('session-under-3min', g.roundMs < 180000, 'round=' + g.roundMs + 'ms');
+        // render each screen once without throwing (real canvas in a real browser)
+        g2.start(); g2.update(500); g2.render(ctx);
+        g2.toAttract(); g2.render(ctx);
+        check('render-no-throw', true);
+      } catch (err) {
+        lines.push('FAIL exception — ' + (err && err.message ? err.message : String(err)));
+      }
+      var fails = lines.filter(function (l) { return l.indexOf('FAIL') === 0; }).length;
+      lines.push(fails === 0 ? 'SELFTEST: ALL PASS (' + lines.length + ' checks)' : 'SELFTEST: ' + fails + ' FAILURES');
+      out.textContent = lines.join('\n');
+      document.title = fails === 0 ? 'SELFTEST PASS' : 'SELFTEST FAIL';
+    }
+  })();
+  </script>
+</body>
+</html>
