@@ -80,6 +80,7 @@
     this.lastClick = null;         // {x,y}
     this.lastScoreEntry = null;    // board entry just saved, if any
     this.ambient = [];
+    this.ambientTimeMs = 0;
     var i;
     for (i = 0; i < 5; i++) this.ambient.push(this._makeAmbient());
   };
@@ -156,6 +157,7 @@
 
     // Ambient drift on the attract screen.
     if (this.screen === 'attract') {
+      this.ambientTimeMs += dtMs;
       for (i = 0; i < this.ambient.length; i++) {
         var a = this.ambient[i];
         a.x += a.vx * dtMs / 1000; a.y += a.vy * dtMs / 1000;
@@ -292,6 +294,14 @@
     return this.hits / this.shots;
   };
 
+  FlickFrenzy.prototype.grade = function () {
+    var accuracy = this.accuracy();
+    if (this.score >= 20000 && accuracy >= 0.9) return 'S';
+    if (this.score >= 12000 && accuracy >= 0.8) return 'A';
+    if (this.score >= 6000 && accuracy >= 0.65) return 'B';
+    return 'C';
+  };
+
   FlickFrenzy.prototype._endRound = function () {
     this.screen = 'score';
     this.targets = [];
@@ -337,6 +347,7 @@
   FlickFrenzy.prototype.statsSummary = function () {
     return {
       score: this.score,
+      grade: this.grade(),
       hits: this.hits,
       shots: this.shots,
       misses: this.misses,
@@ -458,10 +469,20 @@
     var i, a;
     for (i = 0; i < this.ambient.length; i++) {
       a = this.ambient[i];
-      ctx.globalAlpha = a.alpha;
+      var age = (this.ambientTimeMs / 2400 + i / this.ambient.length) % 1;
+      var radius = a.r0 * (1 - 0.5 * age);
+      var hue = [187, 315, 45, 187, 12][i % 5];
+      ctx.globalAlpha = a.alpha * Math.min(1, (1 - age) * 5);
       ctx.beginPath();
-      ctx.arc(a.x, a.y, a.r0, 0, Math.PI * 2);
-      ctx.fillStyle = 'hsl(' + a.hue + ', 90%, 55%)';
+      ctx.arc(a.x, a.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'hsl(' + hue + ', 90%, 55%)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'hsl(' + hue + ', 100%, 80%)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, radius * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -474,7 +495,7 @@
     ctx.fillText('60-SECOND AIM GAUNTLET', W / 2, 186);
     ctx.font = '16px system-ui, sans-serif';
     ctx.fillStyle = '#c6cde6';
-    ctx.fillText('Targets pop, shrink and drift. Click them before they vanish.', W / 2, 222);
+    ctx.fillText('Targets pop, shrink and drift. Click or tap before they vanish.', W / 2, 222);
     ctx.fillText('Combos multiply your score. Survive the CLUTCH round.', W / 2, 246);
 
     var board = this.loadBoard();
@@ -493,15 +514,15 @@
     }
 
     // pulsing start prompt
-    var pulse = 0.6 + 0.4 * Math.sin(this.timeMs / 300 + (typeof performance !== 'undefined' ? performance.now() / 300 : 0));
+    var pulse = 0.6 + 0.4 * Math.sin(this.ambientTimeMs / 300);
     ctx.globalAlpha = pulse;
     ctx.font = 'bold 26px system-ui, sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('CLICK TO START', W / 2, 478);
+    ctx.fillText('CLICK / TAP OR ENTER TO START', W / 2, 478);
     ctx.globalAlpha = 1;
     ctx.font = '13px system-ui, sans-serif';
     ctx.fillStyle = '#9aa3c0';
-    ctx.fillText('Mouse only  ·  R = instant reset  ·  M = sound on/off', W / 2, 510);
+    ctx.fillText('R = instant reset  ·  M = sound  ·  F = fullscreen', W / 2, 510);
   };
 
   FlickFrenzy.prototype._renderScore = function (ctx) {
@@ -510,6 +531,9 @@
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 30px system-ui, sans-serif';
     ctx.fillText("TIME'S UP", W / 2, 56);
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillText('GRADE ' + s.grade, 760, 56);
     ctx.font = 'bold 56px system-ui, sans-serif';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(String(s.score) + ' PTS', W / 2, 122);

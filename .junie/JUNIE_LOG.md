@@ -130,3 +130,8 @@ every Junie session.
 - Parent verification (did NOT trust Junie's word): all 7 fixes confirmed present by grep — shortcuts guard (index.html:135, INPUT/TEXTAREA), wall-clock (roundStartedAt + advanceRound(Date.now())), storage try/catch (game.js:54), save outcome reporting ({saved, reason} incl. not-ranked/storage-error), heatmap clamped cells, substeps (endTime = min(ROUND_MS, timeMs + dtMs)), content-box coords (border/padding subtracted).
 - Tests re-run green: Node sim **29/29 PASS**; headless self-test **16/16 PASS** (Playwright chromium-1255 binary — `google-chrome` is NOT installed on this VM and /opt/meta-chromium/chrome refuses to start: "Hatch WebGL domain policy is required"; use the Playwright binary for future self-tests). Self-test highlights: round-60s timeMs=60000 exactly (wall-clock fix proven), board persists score=34000, hits 131 / misses 99 / acc 57%.
 - No git repo existed: initialized local repo + committed as 4e49fe5 ("Flick Frenzy: Junie review fixes (7 issues) — sim 29/29, self-test 16/16"), tree clean. GitHub repo + remote + MIT license still pending (submission phase; PAT cannot create repos — needs the browser).
+
+## 10 Dec 2026 — polish pass
+- Junie verify initially failed PKIX (egress CA rotated again); re-imported current CA, verify PASSED.
+- Junie task session-261209-221838-w2xg: performance grade S/A/B/C, animated attract demo targets, fullscreen button/F key, touch hints, copy-score with fallback, README + regression tests.
+- Independent re-verification: node tests/sim-test.js 29/29 PASS; node tests/regression-test.js 21/21 PASS.

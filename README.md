@@ -8,12 +8,20 @@ Original work — no Riot assets, names, or IP anywhere.
 
 ## Play
 
-- Click targets before they shrink away. Targets pop, shrink and drift.
+- Tap or click Start, or press **Enter**, to start. Tap or click targets before
+  they shrink away. Targets pop, shrink and drift; animated attract-screen
+  targets are cosmetic.
 - Combos multiply your score (up to x3.00). A missed click breaks the combo.
 - **Clutch round** (last 20 seconds): faster spawns, smaller targets, +50%
   score, special clutch targets.
 - Golden targets are rare and worth 500 points.
-- One session is exactly 60 seconds. **R** = instant reset, **M** = sound.
+- One session is exactly 60 seconds. **R** restarts, **M** toggles sound, and
+  **F** or the fullscreen button toggles fullscreen where supported.
+- Grades require both the score and raw (not rounded) accuracy thresholds:
+  **S**: at least 20,000 points and 90% accuracy; **A**: at least 12,000 and
+  80%; **B**: at least 6,000 and 65%; **C** otherwise.
+- The score screen has a copy-score button. If clipboard access fails, the
+  score can be selected and copied manually.
 - Local leaderboard (top 8) is stored in `localStorage` — no network, works
   offline on a booth machine with no Wi-Fi.
 
@@ -52,6 +60,7 @@ instances, instant reset, session < 3 min, and render without throwing.
 | `game.js` | Deterministic engine (states, spawner, scoring, combos, phases, leaderboard, heatmap, canvas rendering). Also loadable in Node for tests. |
 | `style.css` | Booth styling, system fonts only |
 | `tests/sim-test.js` | Node simulation test (seeded RNG, fake storage) — `node tests/sim-test.js` |
+| `tests/regression-test.js` | Node regression test — `node tests/regression-test.js` |
 | `.junie/` | Junie CLI project config + build log (JetBrains-tool evidence) |
 
 ## Status

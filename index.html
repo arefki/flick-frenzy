@@ -10,6 +10,13 @@
   <main id="stage">
     <canvas id="game" width="960" height="540"></canvas>
 
+    <div class="controls">
+      <button id="fullscreen-toggle" type="button">FULLSCREEN (F)</button>
+      <button id="sound-toggle" type="button" title="Toggle sound (M)">SOUND: ON</button>
+      <span id="controls-status" aria-live="polite"></span>
+    </div>
+    <p class="hint">Tap or click the game to start and hit targets. Enter starts; R restarts; M toggles sound; F toggles fullscreen.</p>
+
     <div id="score-panel" class="hidden">
       <div class="panel-row">
         <label for="initials">YOUR INITIALS</label>
@@ -19,11 +26,12 @@
       <div class="panel-row">
         <button id="play-again" type="button" class="primary">PLAY AGAIN (R)</button>
         <button id="to-menu" type="button">MENU</button>
+        <button id="copy-score" type="button">COPY SCORE</button>
         <span id="save-status" aria-live="polite"></span>
       </div>
+      <div id="copy-status" aria-live="polite"></div>
+      <textarea id="copy-fallback" class="hidden" readonly aria-label="Score text to copy"></textarea>
     </div>
-
-    <div id="sound-toggle" title="Toggle sound (M)">SOUND: ON</div>
   </main>
 
   <pre id="selftest" class="hidden"></pre>
@@ -33,6 +41,7 @@
     'use strict';
     var canvas = document.getElementById('game');
     var ctx = canvas.getContext('2d');
+    var stage = document.getElementById('stage');
     var panel = document.getElementById('score-panel');
     var initialsInput = document.getElementById('initials');
     var saveBtn = document.getElementById('save-score');
@@ -40,11 +49,17 @@
     var playAgainBtn = document.getElementById('play-again');
     var toMenuBtn = document.getElementById('to-menu');
     var soundToggle = document.getElementById('sound-toggle');
+    var fullscreenToggle = document.getElementById('fullscreen-toggle');
+    var controlsStatus = document.getElementById('controls-status');
+    var copyBtn = document.getElementById('copy-score');
+    var copyStatus = document.getElementById('copy-status');
+    var copyFallback = document.getElementById('copy-fallback');
 
     var game = new FlickFrenzy();
     var muted = false;
     var audioCtx = null;
     var roundStartedAt = 0;
+    var copyRequest = 0;
 
     function beep(freq, durMs, type, gain) {
       if (muted || !audioCtx) return;
@@ -78,6 +93,9 @@
 
     function showPanel(show) {
       panel.classList.toggle('hidden', !show);
+      copyRequest++;
+      copyStatus.textContent = '';
+      copyFallback.classList.add('hidden');
       if (show) {
         saveStatus.textContent = '';
         saveBtn.disabled = false;
@@ -91,6 +109,58 @@
       game.start();
       roundStartedAt = Date.now();
       showPanel(false);
+    }
+
+    function syncFullscreen() {
+      fullscreenToggle.textContent = document.fullscreenElement ? 'EXIT FULLSCREEN (F)' : 'FULLSCREEN (F)';
+    }
+    function toggleFullscreen() {
+      try {
+        var action;
+        if (document.fullscreenElement) {
+          if (!document.exitFullscreen) throw new Error('Fullscreen unavailable');
+          action = document.exitFullscreen();
+        } else {
+          if (!stage.requestFullscreen) throw new Error('Fullscreen unavailable');
+          action = stage.requestFullscreen();
+        }
+        controlsStatus.textContent = '';
+        if (action && typeof action.catch === 'function') {
+          action.catch(function () { controlsStatus.textContent = 'Fullscreen unavailable in this browser.'; });
+        }
+      } catch (e) {
+        controlsStatus.textContent = 'Fullscreen unavailable in this browser.';
+      }
+    }
+
+    function copyScore() {
+      var s = game.statsSummary();
+      var text = 'Flick Frenzy — ' + s.score + ' pts | Grade ' + s.grade +
+        ' | Accuracy ' + s.accuracy + '% | Hits ' + s.hits + '/' + s.shots;
+      var request = ++copyRequest;
+      copyFallback.classList.add('hidden');
+      copyStatus.textContent = '';
+      function copied() {
+        if (request !== copyRequest) return;
+        copyFallback.classList.add('hidden');
+        copyStatus.textContent = 'Score copied!';
+      }
+      function fallback() {
+        if (request !== copyRequest) return;
+        copyFallback.value = text;
+        copyFallback.classList.remove('hidden');
+        copyFallback.focus();
+        copyFallback.select();
+        try {
+          if (document.execCommand && document.execCommand('copy')) { copied(); return; }
+        } catch (e) {}
+        copyStatus.textContent = 'Copy unavailable — select the score text and copy it manually.';
+      }
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(copied, fallback);
+        } else fallback();
+      } catch (e) { fallback(); }
     }
 
     var last = performance.now();
@@ -109,7 +179,7 @@
       requestAnimationFrame(frame);
     }
 
-    // Input: mouse only.
+    // Pointer input supports mouse and touch.
     function canvasPos(ev) {
       var rect = canvas.getBoundingClientRect();
       var style = getComputedStyle(canvas);
@@ -138,6 +208,8 @@
       } else if (ev.key === 'm' || ev.key === 'M') {
         muted = !muted;
         soundToggle.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+      } else if ((ev.key === 'f' || ev.key === 'F') && !ev.repeat) {
+        toggleFullscreen();
       } else if (ev.key === 'Enter' && game.screen === 'attract') {
         startRound();
       }
@@ -146,6 +218,9 @@
       muted = !muted;
       soundToggle.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
     });
+    fullscreenToggle.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    copyBtn.addEventListener('click', copyScore);
     saveBtn.addEventListener('click', function () {
       var res = game.saveScore(initialsInput.value);
       saveBtn.disabled = res.saved || res.reason === 'not-ranked';
